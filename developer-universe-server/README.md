@@ -1,89 +1,127 @@
-# Developer Universe — Backend API (Waqas Aziz)
+# Developer Universe 3D Portfolio | Backend
 
-Node.js + Express + Microsoft SQL Server. Independent of the React frontend; communicates only over REST (`/api/v1`).
-Architecture: **routes → controllers → services → repositories → SQL Server** (parameterised queries only).
+### Full-Stack Backend and REST API System
 
-## 1. Requirements
-- Node.js 18+ (`node -v`)
-- Microsoft SQL Server 2017+ (Express edition is fine) **with SQL Server Authentication enabled** and **TCP/IP enabled on port 1433**
-  (SQL Server Configuration Manager → SQL Server Network Configuration → Protocols → TCP/IP = Enabled, then restart the SQL Server service;
-  SSMS → server Properties → Security → "SQL Server and Windows Authentication mode").
-- A SQL login that may create databases. Quick way (run in SSMS on `master`):
-  ```sql
-  CREATE LOGIN du_app WITH PASSWORD = 'Use-A-Strong-Password-1!';
-  ALTER SERVER ROLE dbcreator ADD MEMBER du_app;   -- needed only for the first setup
-  ```
-  After setup you may revoke `dbcreator` and give `du_app` only `db_datareader`, `db_datawriter` on `DeveloperUniverseDB`.
+The backend of **Developer Universe** is a modular, server-side application designed to manage portfolio content, user information, authentication, administrative operations, contact messages, file uploads, and communication between the frontend and database.
 
-## 2. Install and configure
-```bash
-cd server
-npm install
-cp .env.example .env        # Windows: copy .env.example .env
-```
-Edit `.env`: `DB_USER`, `DB_PASSWORD`, `DB_SERVER` (`localhost`, or `localhost\SQLEXPRESS` is NOT supported by the driver here: use host + `DB_PORT`),
-`FRONTEND_URL`, and two random 32+ char secrets:
-```bash
-node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"   # run twice: JWT_SECRET, COOKIE_SECRET
-```
-Optional: `AI_API_KEY` (+ `AI_MODEL`, `AI_BASE_URL` for any OpenAI-compatible provider), `SMTP_*` + `ADMIN_EMAIL` for contact emails.
-Never commit `.env`.
+Built with **Node.js and Express.js**, the backend provides a structured RESTful API architecture and connects to **Microsoft SQL Server** for persistent data storage. It follows a layered architecture with separate routes, controllers, services, repositories, middleware, models, and validation modules to maintain clean code, scalability, and separation of concerns.
 
-## 3. Create the database
-**Option A (one command):**
-```bash
-npm run db:setup      # runs database/01_create_database.sql, 02_schema.sql, 03_seed.sql
-npm run db:check      # verifies the connection and lists row counts of all 14 tables
-```
-**Option B (manual, SSMS / Azure Data Studio):** open and execute in this order: `01_create_database.sql` (on master), `02_schema.sql`, `03_seed.sql`.
-All scripts are re-runnable (they check for existing objects/rows).
+The system also incorporates authentication and authorization mechanisms, password hashing, request validation, rate limiting, email integration, API documentation, and an AI assistant integration architecture.
 
-Seed data contains only verified facts. Anything in `[square brackets]` is a placeholder; replace it through the admin API
-(`PUT /admin/profile`, `PUT /admin/education/:id`, ...). Project statuses (Concept/InProgress/Completed) are best guesses - please verify.
+### Key Features
 
-## 4. Create the first admin
-```bash
-npm run create-admin -- "Waqas Aziz" you@example.com
-```
-The password is typed at a prompt (min 10 chars, letters + digits) and stored as a bcrypt hash. The first admin becomes `SuperAdmin`, later ones `Editor`.
-Roles: **Editor** = create/update content, update message status, view analytics. **SuperAdmin** = everything, including deletes, resume upload, settings and audit log.
+- **RESTful API Development:** Provides API endpoints for communication between the frontend and backend.
+- **Admin Authentication:** Supports secure administrator login and protected administrative operations.
+- **User Authentication:** Implements a separate authentication flow for regular users.
+- **JWT Authentication:** Uses JSON Web Tokens for authentication-related operations.
+- **Password Security:** Uses Bcrypt for password hashing.
+- **Role-Based Access Control:** Separates administrative and regular-user access.
+- **Profile Management:** Provides backend functionality to manage developer profile information.
+- **Skills Management:** Supports storing and managing technical skills.
+- **Project Management:** Handles project information, descriptions, GitHub links, live URLs, videos, thumbnails, and gallery images.
+- **Education Management:** Provides functionality for managing academic information.
+- **Achievements Management:** Handles achievement records and related content.
+- **Contact Message Management:** Stores visitor messages and supports message status management.
+- **Email Integration:** Uses Nodemailer for SMTP-based email notifications and administrative replies.
+- **CV Management:** Supports resume upload and download functionality.
+- **File Upload Handling:** Uses Multer to process uploaded files.
+- **Analytics Module:** Provides backend functionality for website analytics.
+- **AI Assistant Integration:** Includes a dedicated AI configuration, controller, service, and repository architecture for AI-powered functionality.
+- **Input Validation:** Uses Zod schemas to validate incoming request data.
+- **Rate Limiting:** Restricts excessive requests to help protect API endpoints.
+- **Security Middleware:** Uses Helmet, CORS, Cookie Parser, and CSRF-related protection.
+- **API Documentation:** Integrates Swagger UI for interactive API documentation.
+- **Error Handling:** Uses centralized error-handling middleware and reusable asynchronous request handlers.
+- **Database Management:** Uses SQL scripts for database creation, schema setup, and initial data insertion.
+- **Automated Testing:** Includes backend API and rate-limiting tests using Node.js's built-in test runner.
 
-## 5. Start
-```bash
-npm run dev      # auto-restart on change
-npm start        # production
-```
-Check http://localhost:5000/api/v1/health → `{"success":true,...,"database":"connected"}`.
+### Technology Stack
 
-## 6. Connect the React frontend
-See `frontend-patch/README.txt` (replace `src/services/api.js`, set `VITE_API_URL=http://localhost:5000/api/v1` and `VITE_CV_URL=http://localhost:5000/api/v1/resume`).
-`FRONTEND_URL` in the server `.env` must equal the frontend origin (CORS allow-list, comma-separated for several).
-Upload the CV once as SuperAdmin: `POST /api/v1/admin/resume` (form-data field `resume`, PDF, max 5 MB).
+**Backend Development:**
+- Node.js
+- Express.js
+- JavaScript (ES6+)
 
-## 7. Admin authentication model
-- `POST /auth/login` sets an **HTTP-only, signed** `token` cookie (8 h) and a readable `csrfToken` cookie; the body also returns `csrfToken`.
-- Browser admin requests that change data must send header `X-CSRF-Token: <csrfToken>` (double-submit CSRF protection).
-- Non-browser clients (scripts) may use `Authorization: Bearer <jwt>`; CSRF does not apply to bearer requests.
-- 5 failed logins lock the account for 15 minutes; login is also IP rate-limited (10 / 15 min).
-- Cross-site deployment (frontend and API on different registrable domains): set `COOKIE_SAMESITE=none` and use HTTPS.
+**Database Technologies:**
+- Microsoft SQL Server
+- SQL
+- `mssql` Node.js Driver
 
-## 8. Security summary
-bcrypt (cost 12) · JWT (HS256, issuer-checked, admin re-validated on every request so deactivation is instant) · Helmet · CORS allow-list ·
-Zod validation with `.strict()` bodies · parameterised SQL · rate limits (global, login, contact, AI, analytics) · upload allow-list + magic-byte check +
-random filenames + size limits · resume folder never served statically · audit log (`AuditLogs`) for admin writes · no stack traces or DB details in responses ·
-analytics store no IP / user agent · AI conversations use a salted hash as visitor id.
+**Authentication and Security:**
+- JSON Web Tokens (JWT)
+- Bcrypt
+- Cookie Parser
+- Helmet
+- CORS
+- Express Rate Limit
+- CSRF-Related Protection
+- Zod Validation
 
-**Retention:** AI conversations are deleted `AI_RETENTION_DAYS` (default 30) after last activity; analytics rows after `ANALYTICS_RETENTION_DAYS` (default 365). A daily job runs at start-up and every 24 h.
+**API Development and Documentation:**
+- RESTful APIs
+- Swagger JSDoc
+- Swagger UI Express
+- Express Middleware
 
-## 9. Tests
-```bash
-npm test      # 43 integration tests (Express + supertest)
-```
-These tests exercise the real Express app, middleware, validation, auth, CSRF, RBAC, uploads, AI flow and rate limits with the **SQL layer stubbed in memory**
-(no SQL Server needed). They do **not** execute your T-SQL. To verify against the real database, run `npm run db:setup`, `npm run db:check`, then the Postman
-collection `postman/DeveloperUniverse.postman_collection.json` (53 requests; set `adminEmail` / `adminPassword`; run folders top to bottom).
+**File and Email Management:**
+- Multer
+- Nodemailer
+- SMTP Integration
 
-## 10. Deployment notes
-Set `NODE_ENV=production`, `TRUST_PROXY=true` behind Nginx/Azure/Render, HTTPS only (cookies become `Secure`), strong unique secrets, `DB_ENCRYPT=true` and
-`DB_TRUST_SERVER_CERT=false` for hosted SQL (Azure SQL), a least-privilege SQL login, and persistent storage for `uploads/`. Run with a process manager (`pm2 start server.js`).
-Responses: `{ success, message, data, pagination? }` / `{ success:false, message, errors? }`. Full endpoint list: `docs/API.md`.
+**Development and Testing Tools:**
+- Visual Studio Code
+- npm
+- Git
+- GitHub
+- Postman
+- Node.js Test Runner
+- SQL Server Management Studio (SSMS)
+
+### Backend Architecture
+
+The backend follows a modular, layered architecture.
+
+- **Config:** Manages database, environment, AI, email, and Swagger configurations.
+- **Routes:** Defines API endpoints and connects requests to controllers.
+- **Controllers:** Handles incoming HTTP requests and prepares responses.
+- **Services:** Implements application business logic.
+- **Repositories:** Handles database queries and data access operations.
+- **Models:** Provides data mapping and project-related model structures.
+- **Middleware:** Manages authentication, authorization, file uploads, rate limiting, auditing, and error handling.
+- **Validators:** Defines validation rules for incoming data.
+- **Utils:** Contains reusable helper functions and utilities.
+- **Database:** Contains SQL scripts for database creation, schema definition, and initial data.
+- **Tests:** Contains automated API and rate-limiting test cases.
+
+### Database Structure
+
+**Database Name:** `DeveloperUniverseDB`
+
+The database includes modules for managing:
+
+- Admins
+- Users
+- Profile
+- Skills
+- Projects
+- Education
+- Achievements
+- Contact Messages
+
+The backend uses a repository-based data access approach to communicate with Microsoft SQL Server and perform database operations.
+
+### API Documentation
+
+The backend integrates Swagger for API documentation and endpoint exploration.
+
+### Project Objective
+
+To develop a secure, modular, and maintainable backend system that powers an interactive portfolio application through RESTful APIs, relational database management, authentication, content management, file handling, email communication, and AI integration architecture.
+
+**Project Type:** Backend Web Application  
+**Architecture:** Modular Layered Architecture  
+**Runtime Environment:** Node.js  
+**Backend Framework:** Express.js  
+**Database:** Microsoft SQL Server  
+**API Style:** RESTful API  
+**Primary Focus:** Backend Engineering, Database Management, API Development, Authentication, Security, and Server-Side Application Architecture
